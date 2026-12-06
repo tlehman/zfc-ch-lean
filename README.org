@@ -1,4 +1,60 @@
-#+TITLE: A formalization of forcing and the unprovability of the continuum hypothesis
+#+TITLE: CH independence and the continuum function in Lean 4
+
+[[file:paper/continuum.pdf][A Fixed-Point Characterization of the Continuum in Lean 4]], by Tobi Lehman,
+proves that the continuum is the least infinite cardinal fixed by countable
+exponentiation. The [[file:paper/continuum.tex][LaTeX draft]] also explains how Flypitch's forcing
+models rule out a fixed ground-model ordinal as the index in every model.
+
+** Reproduce the development
+
+Lean and Mathlib are pinned to v4.36.0. From the repository root run
+
+#+begin_src sh
+lake exe cache get
+lake build
+#+end_src
+
+Import =Continuum= to use the library. [[file:Flypitch4/Summary.lean][Flypitch4.Summary]]
+states =independence_of_CH= for an encoded first-order proof system.
+[[file:Flypitch4/Zfc.lean][Flypitch4.Zfc]] contains the sentence =CH_f=, its Boolean
+interpretation, and the Cohen and collapse countermodels.
+[[file:Continuum.lean][Continuum.independent_of_opposing_conditions]] applies the same
+soundness argument to any sentence of that language.
+
+[[file:Continuum/Cardinals.lean][Continuum.Cardinals]] can also be imported on its own. It defines
+=PowerValue κ α= for the equation =aleph α = 2 ^ κ= and specializes it to
+=ContinuumProblem α= at the continuum. It proves uniqueness of the index, monotonicity,
+and the cofinality obstruction, including =not_continuumProblem_omega=. These theorems
+concern Mathlib cardinals in the ambient universe. Realizing a proposed
+assignment in a Boolean-valued universe requires a separate forcing proof.
+
+For an infinite cardinal κ, =powerIndex κ= is the least ordinal β with
+ℵ(β)^κ = ℵ(β). The theorem =powerValue_iff_eq_powerIndex= identifies this
+ordinal as the index of 2^κ. In particular, the following checks after
+importing the library.
+
+#+begin_src lean
+import Continuum
+open Continuum
+
+example : ContinuumProblem continuumIndex := continuumProblem_continuumIndex
+#+end_src
+
+The index lifts coherently across Lean universes. In the forcing models
+it can vary. =no_uniform_ground_continuumIndex= proves that no fixed
+ground-model ordinal passes even the test “the index equals one iff CH”
+in every Boolean-valued model. The paper gives the fixed-point proof and
+the relative model argument for type theory.
+
+The proof modules are adapted from [[https://github.com/ianklatzco/flypitch/tree/ad649f89e9f3107b7e2ea97a58b2eafdfc80b815/flypitch4][Ian Klatzco's Lean 4 port]]
+of [[https://github.com/flypitch/flypitch][Han and van Doorn's Flypitch]]. The imported modules retain their
+author credits and [[file:LICENSE-Flypitch][Apache 2.0 license]]. This package includes the
+dependency chain for CH independence. The separate Henkin completeness
+development is outside that chain.
+
+Build the accompanying paper with =latexmk -cd -pdf paper/continuum.tex=.
+
+** Original ITP 2019 paper
 
 This repository contains the source code for the paper /A formalization of forcing and the unprovability of the continuum hypothesis/, which appeared at [[https://itp19.cecs.pdx.edu/][ITP 2019]].
 

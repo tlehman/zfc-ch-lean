@@ -1,0 +1,313 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage[margin=1in]{geometry}
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+\newtheorem{theorem}{Theorem}
+\newtheorem{corollary}[theorem]{Corollary}
+\newcommand{\cf}{\operatorname{cf}}
+\newcommand{\CH}{\mathsf{CH}}
+\newcommand{\ZFC}{\mathsf{ZFC}}
+\newcommand{\val}[1]{\lVert #1\rVert}
+\title{A Fixed-Point Characterization of the Continuum in Lean~4}
+\author{Tobi Lehman}
+\date{December 6, 2026}
+\begin{document}
+\maketitle
+
+\begin{abstract}
+For which ordinal $\alpha$ does $\aleph_\alpha=2^{\aleph_0}$?
+We formalize an elementary characterization in Lean~4. For every infinite
+cardinal $\kappa$, the aleph index of $2^\kappa$ is the least $\beta$ such
+that $\aleph_\beta^\kappa=\aleph_\beta$. At $\kappa=\aleph_0$ this gives
+a term witnessing the continuum equation and a proof that its index is
+preserved by lifts between Lean universes. The continuum hypothesis is
+the further assertion that this index equals one. Using the Cohen and
+collapse models from Flypitch, we prove that no single ground-model ordinal
+can represent the index in every Boolean-valued model, even if one tests
+only whether it equals one. The two results exhibit how a uniform
+definition of the index can coexist with variation in its value.
+\end{abstract}
+
+\section{Cantor's question and the formal statement}
+Cantor asked whether the infinite subsets of the real line fall into
+exactly two cardinalities \cite[pp.~257--258]{cantor1878}. Hilbert
+placed this question first on his list in 1900
+\cite[Problem~1]{hilbert1902}. Write
+$\mathfrak c=|\mathcal P(\mathbb N)|=2^{\aleph_0}$ for the
+cardinality of the real line \cite[Ch.~4]{jech2003}. In the presence of
+choice, Cantor's continuum hypothesis says $\mathfrak c=\aleph_1$.
+Equivalently, every infinite subset of the real line is countable or has
+the cardinality of the whole line. The broader question asks where
+$\mathfrak c$ occurs in the aleph enumeration \cite{godel1947}.
+G\"odel's constructible universe gives the relative consistency of CH
+\cite{godel1938}. Cohen's forcing gives the relative consistency of its
+negation \cite{cohen1963,cohen1964}. Together these results imply that
+if ZFC is consistent, it proves neither CH nor its negation.
+
+The Lean identifier \texttt{ContinuumProblem} denotes a predicate on
+ordinals. Two instances illustrate the role of its argument. Write $i$
+for the term constructed in this paper. Then
+\[
+\begin{aligned}
+  \texttt{ContinuumProblem}\;i &\quad\longleftrightarrow\quad
+       \aleph_i=\mathfrak c,\\
+  \texttt{ContinuumProblem}\;1 &\quad\longleftrightarrow\quad
+       \aleph_1=\mathfrak c.
+\end{aligned}
+\]
+Theorem~\ref{thm:fixed} proves $\aleph_i=\mathfrak c$. Because the aleph
+enumeration is injective, the remaining assertion in CH is exactly
+$i=1$. The distinction has a
+concrete consequence: the same definition of $i$ gives $1$ in a model with
+$\mathfrak c=\aleph_1$ and $2$ in a model with $\mathfrak c=\aleph_2$.
+
+Our contribution is a Lean~4 formalization of this characterization and
+a comparison with a precise obstruction from forcing. The cardinal
+arithmetic is elementary. Han and van Doorn first formalized the
+unprovability of CH by Cohen forcing \cite{DBLP:conf/itp/HanD19}.
+Their completed Flypitch development used collapse forcing for the other
+direction \cite{Han_2020}. We use Klatzco's Lean~4 port
+\cite{klatzco2026}. Independently, Gunther, Pagano, S\'anchez Terraf,
+and Steinberg used Isabelle/ZF to construct generic extensions
+satisfying CH and its negation from a countable transitive model of ZFC
+\cite{gunther2024}. In Flypitch the conclusions also refer to the
+derivations of an encoded first-order proof system.
+
+\subsection{How Lean represents types, universes, and ZFC}
+In Lean, the expression $a:A$ means that the term $a$ has type $A$.
+For example, \texttt{3 : Nat} says that $3$ is a natural number.
+Lean is based on \emph{dependent type theory} (DTT)
+\cite{lean2021,leanUniverses}. A type can depend on a value.
+\texttt{Fin n} is the type of natural numbers less than $n$, so
+\texttt{Fin 3} has three elements and \texttt{Fin 0} has none.
+Propositions also have a place in this language. If $P$ is a proposition
+(\texttt{P : Prop}), a term $p:P$ is a proof of $P$. Thus when Lean
+checks a term of type \texttt{ContinuumProblem}~$i$, it checks a proof of
+the cardinal equation for that particular $i$.
+
+A \emph{type universe} specifies the size level at which a type lives.
+For example, \texttt{Nat : Type 0}, and \texttt{Type 0 : Type 1}.
+In general, \texttt{Type u : Type (u + 1)}. The hierarchy lets us quantify
+over all types at a given level and discuss that collection one level up.
+Mathlib \cite{mathlib2020} uses this hierarchy to form the type of cardinals of a given
+level. Two types at that level have the same cardinal precisely when
+there is a bijection between them.
+A \emph{lift} makes a copy of a type at a higher level. A lifted copy of
+the type of subsets of $\mathbb N$ has one element for each original
+subset, with a bijection that simply removes the wrapper.
+The \emph{Lean Language Reference} gives the universe rules in detail
+\cite{leanUniverses}.
+
+Zermelo--Fraenkel set theory with choice (ZFC) starts with sets and the
+membership relation $\in$. It enters this paper in two directions.
+First, Flypitch uses Lean to describe the formulas, derivations, and
+models of ZFC. Lean can therefore prove a fact \emph{about} ZFC, such
+as the independence of CH \cite{Han_2020}. Second, set theory can give an interpretation
+of types by assigning a set to each type and a set-theoretic function to
+each typed function. One familiar interpretation uses an increasing
+sequence of inaccessible cardinals as size bounds for the universes
+\cite{carneiro2019}. Within one such interpretation, lifting preserves
+the size of the continuum. Changing the set model can change which
+subsets of $\mathbb N$ exist, and hence the value of the continuum.
+Section~\ref{sec:models} works out that distinction for CH.
+
+\section{The least aleph closed in size under sequences}
+For cardinals $\lambda$ and $\kappa$, write $\lambda^\kappa$ for the
+cardinality of the functions from a set of size $\kappa$ to one of size
+$\lambda$. We work with the axiom of choice, so the alephs enumerate the
+infinite cardinals in strictly increasing order \cite[Chs.~3, 5]{jech2003}. The fixed-point
+identity $(2^\kappa)^\kappa=2^\kappa$ appears explicitly in Meseguer
+\cite[Thm.~37, p.~161]{meseguer2013} and in Kunen's proof of
+Corollary~10.41 \cite[Ch.~I, \S10]{kunen1980}. The following minimum
+characterization follows from that identity by monotonicity in the base.
+
+\begin{theorem}\label{thm:fixed}
+Let $\kappa$ be infinite. The class of ordinals $\beta$ for which
+$\aleph_\beta^\kappa=\aleph_\beta$ has a least member $I(\kappa)$.
+For every ordinal $\alpha$,
+\[
+  \aleph_\alpha=2^\kappa \quad\Longleftrightarrow\quad \alpha=I(\kappa).
+\]
+\end{theorem}
+\begin{proof}
+By Cantor's theorem $2^\kappa>\kappa$, so $2^\kappa$ is infinite. Write
+$2^\kappa=\aleph_\gamma$. A $\kappa$-sequence of binary $\kappa$-sequences
+is a binary array indexed by $\kappa\times\kappa$. Since $\kappa$ is
+infinite, this product has cardinality $\kappa$. Consequently
+\[
+  (2^\kappa)^\kappa=2^{\kappa\cdot\kappa}=2^\kappa,
+\]
+so $\gamma$ belongs to the class. Now suppose
+$\aleph_\beta^\kappa=\aleph_\beta$. Choose two distinct elements of
+$\aleph_\beta$. Using these to encode zero and one embeds the binary
+$\kappa$-sequences into the $\aleph_\beta$-valued $\kappa$-sequences.
+Hence
+\[
+  \aleph_\gamma=2^\kappa\leq\aleph_\beta^\kappa=\aleph_\beta.
+\]
+Strict increase of the aleph enumeration gives $\gamma\leq\beta$. Thus
+$\gamma$ is the least member, and injectivity gives the equivalence.
+\end{proof}
+
+At $\kappa=\aleph_0$, the array in the proof is a countable sequence of
+subsets of $\mathbb N$. It can be coded by a single subset of
+$\mathbb N\times\mathbb N$, hence by a single real. Minimality is essential:
+closure under countable sequences alone does not single out the continuum.
+For instance, $(2^{\mathfrak c})^{\aleph_0}=2^{\mathfrak c}$ as well, and
+Cantor's theorem gives $2^{\mathfrak c}>\mathfrak c$.
+
+\begin{corollary}\label{cor:ch}
+Let $i=I(\aleph_0)$. Then $\aleph_i=\mathfrak c$, and $i=1$ if and only
+if CH holds.
+\end{corollary}
+\begin{proof}
+Set $\kappa=\aleph_0$ in Theorem~\ref{thm:fixed}, first with $\alpha=i$
+and then with $\alpha=1$.
+\end{proof}
+
+\paragraph{Implementation.}
+The definition \texttt{powerIndex} takes the ordinal infimum of the
+fixed-point indices. Theorem~\ref{thm:fixed} supplies a least member, so
+this infimum is attained. In Mathlib, the key arithmetic steps are
+\href{https://leanprover-community.github.io/mathlib4_docs/Mathlib/SetTheory/Cardinal/Order.html#Cardinal.power_mul}{\texttt{Cardinal.power\_mul}}
+and \href{https://leanprover-community.github.io/mathlib4_docs/Mathlib/SetTheory/Cardinal/Arithmetic.html#Cardinal.mul_eq_self}{\texttt{Cardinal.mul\_eq\_self}}.
+The following Lean code uses the specialization in Corollary~\ref{cor:ch}.
+\begin{verbatim}
+import Continuum
+open Continuum
+
+example : ContinuumProblem continuumIndex :=
+  continuumProblem_continuumIndex
+\end{verbatim}
+The term is noncomputable. The theorem \texttt{lift\_continuumIndex}
+shows that lifting $i$ into a higher Lean type universe gives the index
+defined there. Indeed, Mathlib's cardinal lift preserves both
+$\aleph_\alpha$ and $\mathfrak c$, so the result follows from uniqueness.
+
+\paragraph{Restrictions on the index.}
+Monotonicity of $2^\kappa$ and of the aleph enumeration gives
+$I(\kappa)\leq I(\lambda)$ whenever $\aleph_0\leq\kappa\leq\lambda$.
+K\H{o}nig's inequality gives $\kappa<\cf(2^\kappa)$
+\cite[Cor.~5.12]{jech2003}. At the continuum
+this rules out $i=\omega$, since the sequence $(\aleph_n)_{n<\omega}$
+is cofinal in $\aleph_\omega$. More generally, if $i$ is a nonzero limit
+ordinal, continuity and strict increase of the aleph enumeration give
+$\cf(\aleph_i)=\cf(i)$. Thus such an $i$ must itself have uncountable
+cofinality. Both restrictions are checked in \texttt{Continuum.Cardinals}.
+
+\section{A test that every fixed ground-model answer fails}
+The cardinals in Theorem~\ref{thm:fixed} belong to Lean's ambient
+mathematics. Flypitch also encodes a first-order theory $T$ of sets, its
+proof relation $\vdash$, and a sentence $C$ expressing CH. In that
+sentence each ordinal is either at most countable or at least as large
+as $\mathcal P(\omega)$. Under choice this excludes a cardinal strictly
+between $\aleph_0$ and $\mathfrak c$. Flypitch proves, in Lean,
+\[
+   \neg(T\vdash C)\quad\land\quad\neg(T\vdash\neg C).
+\]
+This is the independence theorem of Han and van Doorn
+\cite{Han_2020}. The inner negation belongs to the first-order syntax. The two outer
+negations are claims about derivations in the encoded proof system.
+
+For a nontrivial complete Boolean algebra $B$, let $\val{\varphi}_B$
+denote the truth value of $\varphi$ in the Boolean-valued universe $V^B$.
+Boolean-valued soundness sends every theorem of $T$ to the top element.
+In Flypitch's Cohen algebra, adding distinct subsets of $\omega$ gives
+$\val{C}=0$. In its collapse algebra, the ground-model power set of
+$\omega$ is made small enough for CH while closure prevents new reals,
+giving $\val{C}=1$ \cite{Han_2020}. The library also packages the
+soundness argument for any sentence: a nonzero condition forcing it in
+one model and a nonzero condition forcing its negation in another exclude
+both derivations.
+
+\begin{theorem}\label{thm:ground}
+For every ground-model ordinal $\alpha$, there is a nontrivial complete
+Boolean algebra $B$ for which
+\[
+   \val{C}_B\ne\val{\check\alpha=\check 1}_B,
+\]
+where $\check x$ denotes the canonical name for the ground-model set $x$.
+\end{theorem}
+\begin{proof}
+Suppose the two Boolean values agreed for every $B$. In the collapse
+algebra the left-hand side is top. Equality of canonical names at top
+reflects ground-model equality \cite[Ex.~14.13(i)]{jech2003}, so
+$\alpha=1$. Consequently the
+right-hand side is also top in the Cohen algebra. The left-hand side is
+bottom there. The Cohen algebra is nontrivial, giving a contradiction.
+\end{proof}
+
+Any fixed ground-model ordinal proposed as the continuum index in every
+model would have to pass this test by Corollary~\ref{cor:ch} interpreted
+in each model.
+
+The theorem \texttt{no\_uniform\_ground\_continuumIndex} expresses the
+negated universal statement used in the proof.
+It compares the interpretation of the existing
+sentence \texttt{CH\_f} with equality of canonical names. A forcing theorem
+for an arbitrary proposed index would also require an interpretation of
+the corresponding aleph equation.
+
+\section{Type universes and changes of set model}\label{sec:models}
+A universe lift and a forcing extension have different effects on
+$\mathcal P(\mathbb N)$. The lift theorem transports the same continuum
+inside one interpretation. Forcing can change which subsets of
+$\mathbb N$ exist. The following external model argument explains why
+the strength used to interpret a hierarchy of type universes is
+compatible with both answers to CH.
+
+Assume a countable transitive model $M$ of ZFC and GCH with an increasing
+$\omega$-sequence of inaccessible cardinals to interpret the universes,
+as in the set-theoretic semantics studied by Carneiro \cite{carneiro2019}.
+Here an inaccessible cardinal $\theta$ is an uncountable size bound with
+two closure properties. A union of fewer than $\theta$ sets, each of size
+below $\theta$, still has size below $\theta$ (regularity), and the power
+set of any set of size below $\theta$ also has size below $\theta$ (the
+strong limit property) \cite[\S18.5.3]{meseguer2013}.
+In $M$ the index is $1$. Force over $M$ with
+$\operatorname{Add}(\omega,\aleph_2)$, the finite partial functions from
+$\aleph_2\times\omega$ to $2$. The generic function supplies $\aleph_2$
+distinct reals. The countable chain condition preserves cardinals and
+ensures that a nice name for a real uses only countably many conditions.
+Since $(\aleph_2^{\aleph_0})^M=\aleph_2$ by GCH, there are at most
+$\aleph_2$ such names. The extension therefore has index $2$
+\cite[Ch.~15, pp.~225--226]{jech2003}.
+
+Each chosen inaccessible $\theta$ remains regular. It also remains a
+strong limit \cite[\S1, Obs.~2]{williams2019}. Indeed, for infinite $\lambda<\theta$, names for subsets of
+$\lambda$ can be coded by ground-model subsets of
+$\lambda\times\operatorname{Add}(\omega,\aleph_2)$. The product has
+size below $\theta$, so in $M$ there are fewer than $\theta$ codes.
+Thus both models retain the inaccessible cardinals required for the
+universe hierarchy. In each set interpretation $\mathcal P(\mathbb N)$
+contains the reals of that model. Subject to soundness of the type
+theory in both interpretations, a theorem equating the index to one
+fixed ordinal would have to hold in both. Theorem~\ref{thm:ground} is
+the machine-checked result about Boolean-valued models of set theory.
+The inference about ambient type theory uses the stated semantic
+assumptions. Carneiro explains how Lean~4's type theory differs from the
+one studied in the 2019 thesis and discusses a gap in the earlier
+unique-typing argument \cite[\S\S1, 2.5]{carneiro2026}. Soundness for the
+interpretations considered here is an external premise.
+
+\paragraph{Reproducibility.}
+The Lake project pins Lean and Mathlib to version 4.36.0. From the
+project root, run the following commands to build the development and
+replay the imported declarations in a fresh kernel environment.
+\begin{verbatim}
+lake exe cache get
+lake build
+lake env leanchecker --fresh -v Continuum
+\end{verbatim}
+For the fixed-point characterization and Theorem~\ref{thm:ground},
+\texttt{\#print axioms} reports propositional extensionality, classical
+choice, and quotient soundness. The file \path{Continuum/Cardinals.lean}
+contains the cardinal proofs. The file \path{Continuum.lean} applies the
+independence results of \path{Flypitch4/Summary.lean} to prove
+Theorem~\ref{thm:ground}.
+
+\bibliographystyle{plainurl}
+\bibliography{references}
+\end{document}
